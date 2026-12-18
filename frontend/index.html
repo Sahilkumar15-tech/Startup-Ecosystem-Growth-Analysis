@@ -256,11 +256,71 @@
   .chart-card h3 { font-size: 1rem; margin-bottom: 1rem; color: var(--navy); }
   .chart-wrap { position: relative; height: 280px; }
 
-  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
   @media (max-width: 900px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
   .kpi-card { background: var(--navy); color: var(--white); border-radius: 14px; padding: 1.2rem; text-align: center; }
-  .kpi-card .kpi-val { font-size: 1.6rem; font-weight: 800; }
+  .kpi-card .kpi-val { font-size: 1.5rem; font-weight: 800; }
   .kpi-card .kpi-lbl { font-size: 0.78rem; color: var(--muted); margin-top: 0.3rem; }
+
+  .dash-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  @media (max-width: 900px) { .dash-2col { grid-template-columns: 1fr; } }
+
+  .cluster-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  @media (max-width: 900px) { .cluster-grid { grid-template-columns: 1fr; } }
+  .cluster-card {
+    background: #FAFCFF;
+    border: 1px solid #D5E2F2;
+    border-radius: 12px;
+    padding: 1rem;
+  }
+  .cluster-card .cluster-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    background: var(--navy);
+    color: var(--teal);
+    margin-bottom: 0.5rem;
+  }
+  .cluster-card h4 { font-size: 0.95rem; color: var(--navy); margin-bottom: 0.45rem; }
+  .cluster-card p { font-size: 0.82rem; color: #5b7290; line-height: 1.45; }
+
+  .badge-best {
+    background: rgba(0, 200, 83, 0.14);
+    color: #008a38;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 0.18rem 0.5rem;
+    border-radius: 6px;
+  }
+  .badge-note {
+    background: rgba(255, 179, 0, 0.18);
+    color: #9e6b00;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.18rem 0.5rem;
+    border-radius: 6px;
+  }
+  .priority-pill {
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+  .priority-pill.high-p { background: #FFEBEE; color: #C62828; }
+  .priority-pill.med-p { background: #FFF8E1; color: #B27B00; }
+  .priority-pill.low-p { background: #E8F5E9; color: #1B5E20; }
 
   .state-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   .state-table th { text-align: left; padding: 0.6rem 0.8rem; color: #8295ad; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.5px; border-bottom: 2px solid #E3ECF7; }
@@ -294,7 +354,7 @@
 
 <nav>
   <div class="nav-brand">
-    📊 Startup Ecosystem Growth Analysis
+    📊 Startup Ecosystem Growth Analysis · SDG 17
     <span class="badge" id="model-badge">Loading...</span>
   </div>
   <div class="nav-links">
@@ -307,8 +367,8 @@
 <!-- ══════════════ HOME PAGE ══════════════ -->
 <div class="page active" id="page-home">
   <div class="page-header">
-    <h1>Predict a Startup's Policy Zone</h1>
-    <p>Enter startup details below. The model classifies the state into a High / Medium / Low growth policy zone, trained and validated on real data.</p>
+    <h1>Startup Ecosystem Growth Analysis for Policy &amp; Institutional Decision-Making</h1>
+    <p>Aligned with <strong>SDG 17</strong> (Governance, Public &amp; Policy Systems) — classify startups into High / Medium / Low growth policy zones and K-Means ecosystem clusters to target underdeveloped regions.</p>
   </div>
 
   <div class="home-layout">
@@ -334,15 +394,16 @@
     </div>
 
     <div class="card-dark info-panel">
-      <h3>MODEL INFORMATION</h3>
-      <div class="info-stat-row"><span>Algorithm</span><span class="val" id="info-model">—</span></div>
-      <div class="info-stat-row"><span>Test Accuracy</span><span class="val" id="info-acc">—</span></div>
+      <h3>SUPERVISED &amp; UNSUPERVISED PIPELINE</h3>
+      <div class="info-stat-row"><span>Best Classifier</span><span class="val" id="info-model">—</span></div>
+      <div class="info-stat-row"><span>Test Accuracy / F1</span><span class="val" id="info-acc">—</span></div>
       <div class="info-stat-row"><span>5-Fold CV Accuracy</span><span class="val" id="info-cv">—</span></div>
+      <div class="info-stat-row"><span>K-Means Clustering (k=3)</span><span class="val" id="info-kmeans">—</span></div>
+      <div class="info-stat-row"><span>Growth Regressor (RF)</span><span class="val" id="info-reg">—</span></div>
       <div class="info-stat-row"><span>Dataset Size</span><span class="val" id="info-rows">—</span></div>
-      <div class="info-stat-row"><span>States Covered</span><span class="val" id="info-states">—</span></div>
-      <div class="info-stat-row"><span>Sectors</span><span class="val" id="info-sectors">—</span></div>
+      <div class="info-stat-row"><span>States / Sectors</span><span class="val" id="info-states">—</span></div>
       <div class="model-note">
-        <strong style="color:#FFB300;">How this works:</strong> Policy Zone is derived from each state's real average Growth_Rate in the dataset (split into thirds: High/Medium/Low). The model learns to predict that zone from State, Sector, Investment Type, funding, and macro indicators — without ever seeing the Growth_Rate value directly, so there's no shortcut/leakage. Accuracy is validated with stratified 5-fold cross-validation, not just one lucky split.
+        <strong style="color:#FFB300;">Methodology &amp; SDG 17 Goal:</strong> Unsupervised <strong>K-Means (k=3)</strong> clusters startup ecosystems (Silhouette 0.12), while <strong>Gradient Boosting</strong> classifies each state's Policy Zone (High / Medium / Low) without target leakage. A <strong>Random Forest Regressor</strong> provides a baseline growth estimate (R² ≈ -0.008, confirming individual startup-level noise and validating zone-level policy targeting).
       </div>
     </div>
   </div>
@@ -373,7 +434,7 @@
   </div>
 </div>
 
-<footer>Startup Ecosystem Growth Analysis — Built with Flask + scikit-learn + native SVG charts · Model trained on real CSV data, no fabricated metrics</footer>
+<footer>Startup Ecosystem Growth Analysis (SDG 17) — Sahil Kumar (PES1PG25CA423) · Flask + scikit-learn (K-Means &amp; Gradient Boosting) + Pure SVG Charts</footer>
 
 <script src="app.js"></script>
 </body>

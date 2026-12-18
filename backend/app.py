@@ -32,10 +32,15 @@ reg_model = joblib.load(os.path.join(MODEL_DIR, "growth_rate_model.pkl"))
 reg_scaler = joblib.load(os.path.join(MODEL_DIR, "reg_scaler.pkl"))
 reg_feature_cols = joblib.load(os.path.join(MODEL_DIR, "reg_feature_cols.pkl"))
 
+kmeans_model = joblib.load(os.path.join(MODEL_DIR, "kmeans_model.pkl"))
+kmeans_scaler = joblib.load(os.path.join(MODEL_DIR, "kmeans_scaler.pkl"))
+kmeans_features = joblib.load(os.path.join(MODEL_DIR, "kmeans_features.pkl"))
+
 with open(os.path.join(MODEL_DIR, "metadata.json")) as f:
     metadata = json.load(f)
 
 dashboard_df = pd.read_csv(DATA_PATH)
+STATE_MEANS = dashboard_df.groupby("State").mean(numeric_only=True).to_dict(orient="index")
 
 print(f"Model loaded: {metadata['best_model']} ({metadata['best_accuracy']}% test accuracy)")
 
@@ -132,13 +137,32 @@ def predict():
     Xr_scaled = reg_scaler.transform(Xr)
     growth_pred = float(reg_model.predict(Xr_scaled)[0])
 
-    # Risk + trend + action heuristics, derived transparently from zone + confidence
+    # Unsupervised K-Means (k=3) cluster assignment using state ecosystem averages + input funding
+    state_avg_row = STATE_MEANS.get(state, {})
+    km_row = {
+        "Funding_USD": funding_usd,
+        "GDP_Growth": state_avg_row.get("GDP_Growth", DEFAULTS["GDP_Growth"]),
+        "Innovation_Score": state_avg_row.get("Innovation_Score", DEFAULTS["Innovation_Score"]),
+        "Startup_Count": state_avg_row.get("Startup_Count", 100),
+        "Policy_Support": state_avg_row.get("Policy_Support", DEFAULTS["Policy_Support"]),
+        "Market_Size": state_avg_row.get("Market_Size", DEFAULTS["Market_Size"]),
+        "Employees": state_avg_row.get("Employees", DEFAULTS["Employees"]),
+        "Customer_Base": state_avg_row.get("Customer_Base", DEFAULTS["Customer_Base"]),
+    }
+    Xkm = np.array([[km_row[c] for c in kmeans_features]])
+    Xkm_scaled = kmeans_scaler.transform(Xkm)
+    km_cluster = int(kmeans_model.predict(Xkm_scaled)[0])
+    km_labels = metadata.get("kmeans", {}).get("cluster_labels", {})
+    km_label = km_labels.get(str(km_cluster), f"Cluster {km_cluster}")
+
+    # Risk + trend + action heuristics, derived transparently from zone + SDG 17 priority
     risk_map = {"High": "Low", "Medium": "Medium", "Low": "High"}
     trend_map = {"High": "Increasing", "Medium": "Stable", "Low": "Declining"}
+    priority_map = {"High": "Maintain Momentum", "Medium": "Targeted Scale-Up", "Low": "High Priority (SDG 17)"}
     action_map = {
-        "High": "Continue Strategic Investment + Incubation Support",
-        "Medium": "Startup Awareness Program + Tax Benefits + Mentorship",
-        "Low": "Incubation Setup + Funding Scheme + Infrastructure Grant",
+        "High": "Continue Strategic Investment + Public-Private Partnership Expansion",
+        "Medium": "Startup India Awareness Program + Tax Benefits + Mentorship Grants",
+        "Low": "Priority SDG 17 Intervention: Incubation Setup + Seed Funding Scheme + Policy Subsidies",
     }
 
     return jsonify({
@@ -148,7 +172,15 @@ def predict():
         "predicted_growth_rate": round(growth_pred, 2),
         "funding_trend": trend_map[zone],
         "risk_level": risk_map[zone],
+        "sdg17_priority": priority_map[zone],
         "recommended_action": action_map[zone],
+        "kmeans_cluster": km_cluster,
+        "kmeans_cluster_label": km_label,
+        "state_context": {
+            "avg_growth_rate": metadata["state_avg_growth"].get(state, 0),
+            "avg_startup_count": round(float(state_avg_row.get("Startup_Count", 0)), 1),
+            "policy_support_pct": round(float(state_avg_row.get("Policy_Support", 0) * 100), 1),
+        },
         "model_used": metadata["best_model"],
         "model_accuracy": metadata["best_accuracy"],
         "input_echo": {
@@ -160,7 +192,7 @@ def predict():
 
 @app.route("/api/dashboard-data", methods=["GET"])
 def dashboard_data():
-    """Aggregated stats for the dashboard charts, computed from real CSV data."""
+    """Aggregated stats, policy support impact, sector funding gaps, and K-Means summaries."""
     df = dashboard_df
 
     state_funding = df.groupby("State")["Funding_USD"].sum().sort_values(ascending=False).head(8)
@@ -177,12 +209,93 @@ def dashboard_data():
             "avg_growth": metadata["state_avg_growth"].get(state, 0),
         })
 
+    # Sector-wise funding analysis to highlight underfunded sectors
+    sector_agg = (
+        df.groupby("Sector")
+        .agg(
+            total_funding_usd=("Funding_USD", "sum"),
+            avg_funding_usd=("Funding_USD", "mean"),
+            startup_count=("Startup_Name", "count"),
+            avg_growth_rate=("Growth_Rate", "mean"),
+        )
+        .sort_values("total_funding_usd", ascending=True)
+    )
+    median_sector_funding = float(sector_agg["total_funding_usd"].median())
+    sector_funding = [
+        {
+            "sector": sec,
+            "total_funding_usd": int(row["total_funding_usd"]),
+            "avg_funding_usd": round(float(row["avg_funding_usd"]), 0),
+            "startup_count": int(row["startup_count"]),
+            "avg_growth_rate": round(float(row["avg_growth_rate"]), 2),
+            "is_underfunded": bool(row["total_funding_usd"] < median_sector_funding),
+        }
+        for sec, row in sector_agg.iterrows()
+    ]
+
+    # Policy support effectiveness (Startup India / Tax Benefits / Incubator Support)
+    policy_metrics = []
+    for col, label in [
+        ("Policy_Support", "Policy Support (Startup India)"),
+        ("Tax_Benefits", "Tax Benefits"),
+        ("Incubator_Support", "Incubator Support"),
+    ]:
+        grouped = df.groupby(col).agg(
+            count=("Startup_Name", "count"),
+            avg_growth=("Growth_Rate", "mean"),
+            avg_funding=("Funding_USD", "mean"),
+        )
+        with_sup = grouped.loc[1] if 1 in grouped.index else None
+        without_sup = grouped.loc[0] if 0 in grouped.index else None
+        policy_metrics.append({
+            "program": label,
+            "with_support": {
+                "count": int(with_sup["count"]) if with_sup is not None else 0,
+                "avg_growth": round(float(with_sup["avg_growth"]), 2) if with_sup is not None else 0,
+                "avg_funding_usd": round(float(with_sup["avg_funding"]), 0) if with_sup is not None else 0,
+            },
+            "without_support": {
+                "count": int(without_sup["count"]) if without_sup is not None else 0,
+                "avg_growth": round(float(without_sup["avg_growth"]), 2) if without_sup is not None else 0,
+                "avg_funding_usd": round(float(without_sup["avg_funding"]), 0) if without_sup is not None else 0,
+            },
+        })
+
+    # Full 28-state table combining zone, K-Means cluster, funding, and SDG 17 priority
+    state_full = df.groupby("State").agg(
+        total_funding_usd=("Funding_USD", "sum"),
+        avg_startup_count=("Startup_Count", "mean"),
+        policy_support_pct=("Policy_Support", "mean"),
+    )
+    kmeans_meta = metadata.get("kmeans", {})
+    state_clusters = kmeans_meta.get("state_clusters", {})
+    priority_map = {"High": "Maintain", "Medium": "Scale-Up", "Low": "High Priority (SDG 17)"}
+
+    state_table = []
+    for state, avg_growth in sorted(metadata["state_avg_growth"].items(), key=lambda x: x[1], reverse=True):
+        zone = metadata["state_policy_zones"].get(state, "Unknown")
+        srow = state_full.loc[state] if state in state_full.index else None
+        state_table.append({
+            "state": state,
+            "avg_growth": avg_growth,
+            "policy_zone": zone,
+            "total_funding_usd": int(srow["total_funding_usd"]) if srow is not None else 0,
+            "avg_startup_count": round(float(srow["avg_startup_count"]), 1) if srow is not None else 0,
+            "policy_support_pct": round(float(srow["policy_support_pct"] * 100), 1) if srow is not None else 0,
+            "kmeans_cluster": state_clusters.get(state, {}).get("label", "—"),
+            "sdg17_priority": priority_map.get(zone, "—"),
+        })
+
     return jsonify({
         "top_states_by_funding": top_states,
         "sector_distribution": sector_counts.to_dict(),
+        "sector_funding": sector_funding,
         "year_wise_count": {str(k): int(v) for k, v in year_counts.to_dict().items()},
         "outcome_distribution": outcome_counts.to_dict(),
+        "policy_support_impact": policy_metrics,
+        "state_table": state_table,
         "all_state_zones": metadata["state_policy_zones"],
+        "kmeans": kmeans_meta,
     })
 
 

@@ -176,5 +176,223 @@
     "Uttar Pradesh": 33.31,
     "Uttarakhand": 30.64,
     "West Bengal": 32.52
+  },
+  "kmeans": {
+    "n_clusters": 3,
+    "features": [
+      "Funding_USD",
+      "GDP_Growth",
+      "Innovation_Score",
+      "Startup_Count",
+      "Policy_Support",
+      "Market_Size",
+      "Employees",
+      "Customer_Base"
+    ],
+    "silhouette_score": 0.12,
+    "silhouette_score_exact": 0.1189,
+    "elbow_wcss": [
+      {
+        "k": 1,
+        "wcss": 29520.0
+      },
+      {
+        "k": 2,
+        "wcss": 25824.7
+      },
+      {
+        "k": 3,
+        "wcss": 23986.9
+      },
+      {
+        "k": 4,
+        "wcss": 22455.1
+      },
+      {
+        "k": 5,
+        "wcss": 21191.0
+      },
+      {
+        "k": 6,
+        "wcss": 20122.4
+      },
+      {
+        "k": 7,
+        "wcss": 19405.2
+      },
+      {
+        "k": 8,
+        "wcss": 18489.6
+      },
+      {
+        "k": 9,
+        "wcss": 18000.9
+      },
+      {
+        "k": 10,
+        "wcss": 17135.6
+      }
+    ],
+    "cluster_labels": {
+      "0": "High-Density / Private-Led",
+      "1": "High-Density / Policy-Backed",
+      "2": "Emerging / Underdeveloped Regions"
+    },
+    "cluster_profiles": [
+      {
+        "cluster_id": 0,
+        "label": "High-Density / Private-Led",
+        "count": 1273,
+        "avg_funding_usd": 7299717.94,
+        "avg_startup_count": 321.3,
+        "avg_gdp_growth": 7.5,
+        "avg_growth_rate": 32.01,
+        "policy_support_pct": 0.0
+      },
+      {
+        "cluster_id": 1,
+        "label": "High-Density / Policy-Backed",
+        "count": 1211,
+        "avg_funding_usd": 6877721.51,
+        "avg_startup_count": 340.5,
+        "avg_gdp_growth": 7.47,
+        "avg_growth_rate": 32.28,
+        "policy_support_pct": 100.0
+      },
+      {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions",
+        "count": 1206,
+        "avg_funding_usd": 6685803.95,
+        "avg_startup_count": 94.7,
+        "avg_gdp_growth": 6.68,
+        "avg_growth_rate": 32.5,
+        "policy_support_pct": 52.5
+      }
+    ],
+    "state_clusters": {
+      "Arunachal Pradesh": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Assam": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Bihar": {
+        "cluster_id": 0,
+        "label": "High-Density / Private-Led"
+      },
+      "Chhattisgarh": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Delhi": {
+        "cluster_id": 1,
+        "label": "High-Density / Policy-Backed"
+      },
+      "Goa": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Gujarat": {
+        "cluster_id": 0,
+        "label": "High-Density / Private-Led"
+      },
+      "Haryana": {
+        "cluster_id": 0,
+        "label": "High-Density / Private-Led"
+      },
+      "Himachal Pradesh": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Jharkhand": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Karnataka": {
+        "cluster_id": 0,
+        "label": "High-Density / Private-Led"
+      },
+      "Kerala": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Madhya Pradesh": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Maharashtra": {
+        "cluster_id": 1,
+        "label": "High-Density / Policy-Backed"
+      },
+      "Manipur": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Meghalaya": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Mizoram": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Nagaland": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Odisha": {
+        "cluster_id": 0,
+        "label": "High-Density / Private-Led"
+      },
+      "Punjab": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Rajasthan": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Sikkim": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Tamil Nadu": {
+        "cluster_id": 0,
+        "label": "High-Density / Private-Led"
+      },
+      "Telangana": {
+        "cluster_id": 1,
+        "label": "High-Density / Policy-Backed"
+      },
+      "Tripura": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Uttar Pradesh": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "Uttarakhand": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      },
+      "West Bengal": {
+        "cluster_id": 2,
+        "label": "Emerging / Underdeveloped Regions"
+      }
+    }
+  },
+  "project_info": {
+    "title": "Startup Ecosystem Growth Analysis for Policy and Institutional Decision-Making",
+    "author": "Sahil Kumar",
+    "srn": "PES1PG25CA423",
+    "domain": "Governance, Public & Policy and Institutional Systems",
+    "sdg_goal": "SDG 17 \u2014 Partnerships for the Goals",
+    "discarded_models": [
+      "Linear Regression (discarded due to non-linear feature space)"
+    ]
   }
 }

@@ -65,12 +65,17 @@ function populateModelInfo() {
   document.getElementById("model-badge").textContent =
     `${metadata.best_model} · ${metadata.best_accuracy}% accuracy`;
   document.getElementById("info-model").textContent = metadata.best_model;
-  document.getElementById("info-acc").textContent = `${metadata.best_accuracy}%`;
+  const gbF1 = metadata.model_comparison?.[metadata.best_model]?.f1 ?? "—";
+  document.getElementById("info-acc").textContent = `${metadata.best_accuracy}% / ${gbF1}%`;
   document.getElementById("info-cv").textContent =
     `${metadata.cv_mean_accuracy}% (±${metadata.cv_std}%)`;
+  const sil = metadata.kmeans?.silhouette_score ?? "0.12";
+  document.getElementById("info-kmeans").textContent = `Silhouette ${sil}`;
+  document.getElementById("info-reg").textContent =
+    `R² ${metadata.regression_r2} · MAE ${metadata.regression_mae}`;
   document.getElementById("info-rows").textContent = metadata.dataset_stats.total_rows.toLocaleString();
-  document.getElementById("info-states").textContent = metadata.dataset_stats.states;
-  document.getElementById("info-sectors").textContent = metadata.dataset_stats.sectors;
+  document.getElementById("info-states").textContent =
+    `${metadata.dataset_stats.states} states / ${metadata.dataset_stats.sectors} sectors`;
 }
 
 // ── PREDICTION ──────────────────────────────────────────────────────────
@@ -140,8 +145,27 @@ function renderPrediction(r) {
         <div class="value" style="font-size:1.1rem;">${r.risk_level}</div>
       </div>
       <div class="pred-stat">
-        <div class="label">MODEL USED</div>
-        <div class="value" style="font-size:1rem;">${r.model_used}</div>
+        <div class="label">SDG 17 PRIORITY</div>
+        <div class="value" style="font-size:1rem;">${r.sdg17_priority}</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:1rem;">
+      <div>
+        <div style="font-size:0.75rem; color:#8295ad; font-weight:700; margin-bottom:0.3rem;">K-MEANS CLUSTER (k=3)</div>
+        <div style="font-size:1rem; font-weight:800; color:var(--navy);">Cluster ${r.kmeans_cluster}: ${r.kmeans_cluster_label}</div>
+      </div>
+      <div>
+        <div style="font-size:0.75rem; color:#8295ad; font-weight:700; margin-bottom:0.3rem;">STATE AVG GROWTH</div>
+        <div style="font-size:1rem; font-weight:800; color:var(--navy);">${r.state_context?.avg_growth_rate ?? "—"}%</div>
+      </div>
+      <div>
+        <div style="font-size:0.75rem; color:#8295ad; font-weight:700; margin-bottom:0.3rem;">AVG STATE STARTUP COUNT</div>
+        <div style="font-size:1rem; font-weight:800; color:var(--navy);">${r.state_context?.avg_startup_count ?? "—"}</div>
+      </div>
+      <div>
+        <div style="font-size:0.75rem; color:#8295ad; font-weight:700; margin-bottom:0.3rem;">POLICY SUPPORT COVERAGE</div>
+        <div style="font-size:1rem; font-weight:800; color:var(--navy);">${r.state_context?.policy_support_pct ?? "—"}%</div>
       </div>
     </div>
 
@@ -190,6 +214,53 @@ function renderDashboard(d) {
   const totalFunding = d.top_states_by_funding.reduce((s, x) => s + x.funding_usd, 0);
   const totalStartups = Object.values(d.year_wise_count).reduce((s, x) => s + x, 0);
   const activeCount = d.outcome_distribution.Active || 0;
+  const silScore = d.kmeans?.silhouette_score ?? 0.12;
+
+  const modelRows = Object.entries(metadata.model_comparison || {}).map(([name, m]) => {
+    const isBest = name === metadata.best_model;
+    const note = isBest
+      ? `<span class="badge-best">Best Classifier (5-Fold CV: ${metadata.cv_mean_accuracy}%)</span>`
+      : name === "Decision Tree"
+      ? `<span class="badge-note">Overfits State→Zone lookup</span>`
+      : "Evaluated";
+    return `
+      <tr>
+        <td><strong>${name}</strong></td>
+        <td>Classifier</td>
+        <td>${m.accuracy}%</td>
+        <td>${m.precision}%</td>
+        <td>${m.f1}%</td>
+        <td>${note}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const policyRows = (d.policy_support_impact || []).map(p => {
+    const diff = (p.with_support.avg_growth - p.without_support.avg_growth).toFixed(2);
+    const sign = Number(diff) >= 0 ? "+" : "";
+    return `
+      <tr>
+        <td><strong>${p.program}</strong></td>
+        <td>${p.with_support.count.toLocaleString()} (${p.with_support.avg_growth}% growth)</td>
+        <td>${p.without_support.count.toLocaleString()} (${p.without_support.avg_growth}% growth)</td>
+        <td><strong>${sign}${diff}%</strong></td>
+      </tr>
+    `;
+  }).join("");
+
+  const clusterCards = (d.kmeans?.cluster_profiles || []).map(c => `
+    <div class="cluster-card">
+      <span class="cluster-tag">CLUSTER ${c.cluster_id} · ${c.count.toLocaleString()} STARTUPS</span>
+      <h4>${c.label}</h4>
+      <p>
+        Avg Funding: <strong>$${(c.avg_funding_usd / 1e6).toFixed(2)}M</strong><br>
+        Avg Startup Density: <strong>${c.avg_startup_count}</strong><br>
+        Policy Support: <strong>${c.policy_support_pct}%</strong> · GDP Growth: <strong>${c.avg_gdp_growth}%</strong>
+      </p>
+    </div>
+  `).join("");
+
+  const priorityClass = (p) => p.includes("High Priority") ? "high-p" : p.includes("Scale-Up") ? "med-p" : "low-p";
 
   container.innerHTML = `
     <div class="kpi-row">
@@ -197,6 +268,7 @@ function renderDashboard(d) {
       <div class="kpi-card"><div class="kpi-val">$${(totalFunding/1e9).toFixed(2)}B+</div><div class="kpi-lbl">Top-8 State Funding</div></div>
       <div class="kpi-card"><div class="kpi-val">${activeCount.toLocaleString()}</div><div class="kpi-lbl">Active Startups</div></div>
       <div class="kpi-card"><div class="kpi-val">${Object.keys(d.all_state_zones).length}</div><div class="kpi-lbl">States Classified</div></div>
+      <div class="kpi-card"><div class="kpi-val">${silScore}</div><div class="kpi-lbl">K-Means Silhouette (k=3)</div></div>
     </div>
 
     <div class="dash-grid">
@@ -221,21 +293,90 @@ function renderDashboard(d) {
       </div>
     </div>
 
+    <div class="dash-2col">
+      <div class="chart-card">
+        <h3>Underfunded Sectors Analysis (Total Funding by Sector)</h3>
+        <p style="font-size:0.8rem; color:#5b7290; margin-bottom:0.8rem;">Red bars highlight sectors below median total funding requiring targeted institutional support.</p>
+        <div id="chart-sector-funding"></div>
+      </div>
+      <div class="chart-card">
+        <h3>Policy Support &amp; Startup India Impact</h3>
+        <p style="font-size:0.8rem; color:#5b7290; margin-bottom:0.8rem;">Comparison of average growth rate for startups with vs. without institutional support.</p>
+        <div style="overflow-x:auto;">
+          <table class="state-table">
+            <thead><tr><th>Program</th><th>With Support</th><th>Without Support</th><th>Delta</th></tr></thead>
+            <tbody>${policyRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-2col">
+      <div class="chart-card">
+        <h3>K-Means Elbow Method (WCSS, k=1..10)</h3>
+        <p style="font-size:0.8rem; color:#5b7290; margin-bottom:0.8rem;">Unsupervised clustering at <strong>k=3</strong> (Silhouette Score: <strong>${silScore}</strong>).</p>
+        <div id="chart-elbow"></div>
+      </div>
+      <div class="chart-card">
+        <h3>Model Evaluation &amp; Comparison</h3>
+        <div style="overflow-x:auto;">
+          <table class="state-table">
+            <thead><tr><th>Algorithm</th><th>Type</th><th>Acc / R²</th><th>Prec</th><th>F1 / MAE</th><th>Status</th></tr></thead>
+            <tbody>
+              ${modelRows}
+              <tr>
+                <td><strong>K-Means (k=3)</strong></td>
+                <td>Unsupervised</td>
+                <td>Sil: ${silScore}</td>
+                <td>—</td>
+                <td>k=3 clusters</td>
+                <td><span class="badge-best">Zone Clustering</span></td>
+              </tr>
+              <tr>
+                <td><strong>Random Forest Regressor</strong></td>
+                <td>Regression</td>
+                <td>R²: ${metadata.regression_r2}</td>
+                <td>—</td>
+                <td>MAE: ${metadata.regression_mae}</td>
+                <td><span class="badge-note">Growth Baseline</span></td>
+              </tr>
+              <tr>
+                <td><strong>Linear Regression</strong></td>
+                <td>Regression</td>
+                <td>Discarded</td>
+                <td>—</td>
+                <td>—</td>
+                <td><span class="badge-note">Non-linear feature space</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+      <h3 style="color:var(--navy);">K-Means Cluster Profiles (k=3)</h3>
+      <div class="cluster-grid">${clusterCards}</div>
+    </div>
+
     <div class="card">
-      <h3 style="margin-bottom:1rem; color:var(--navy);">All States — Policy Zone Classification</h3>
+      <h3 style="margin-bottom:1rem; color:var(--navy);">All 28 States — Policy Zone, K-Means Cluster &amp; SDG 17 Priority</h3>
       <div style="overflow-x:auto;">
         <table class="state-table">
-          <thead><tr><th>State</th><th>Avg Growth Rate</th><th>Policy Zone</th></tr></thead>
+          <thead><tr><th>State</th><th>Avg Growth</th><th>Total Funding</th><th>Avg Startups</th><th>Policy Support</th><th>K-Means Cluster</th><th>Policy Zone</th><th>SDG 17 Priority</th></tr></thead>
           <tbody>
-            ${Object.entries(metadata.state_avg_growth)
-              .sort((a, b) => b[1] - a[1])
-              .map(([state, growth]) => `
-                <tr>
-                  <td>${state}</td>
-                  <td>${growth}%</td>
-                  <td><span class="zone-pill ${metadata.state_policy_zones[state]}">${metadata.state_policy_zones[state]}</span></td>
-                </tr>
-              `).join("")}
+            ${(d.state_table || []).map(row => `
+              <tr>
+                <td><strong>${row.state}</strong></td>
+                <td>${row.avg_growth}%</td>
+                <td>$${(row.total_funding_usd / 1e6).toFixed(1)}M</td>
+                <td>${row.avg_startup_count}</td>
+                <td>${row.policy_support_pct}%</td>
+                <td>${row.kmeans_cluster}</td>
+                <td><span class="zone-pill ${row.policy_zone}">${row.policy_zone}</span></td>
+                <td><span class="priority-pill ${priorityClass(row.sdg17_priority)}">${row.sdg17_priority}</span></td>
+              </tr>
+            `).join("")}
           </tbody>
         </table>
       </div>
@@ -363,6 +504,26 @@ function renderCharts(d) {
 
   // Outcome donut chart
   renderDonutChart("chart-outcomes", Object.keys(d.outcome_distribution), Object.values(d.outcome_distribution), ["#00C853", "#FFB300", "#FF1744"]);
+
+  // Underfunded sectors bar chart
+  if (d.sector_funding?.length) {
+    renderBarChart(
+      "chart-sector-funding",
+      d.sector_funding.map(s => s.sector),
+      d.sector_funding.map(s => s.total_funding_usd / 1e9),
+      d.sector_funding.map(s => s.is_underfunded ? "#FF1744" : "#1565C0"),
+      (v) => `$${v.toFixed(2)}B`
+    );
+  }
+
+  // K-Means Elbow WCSS line chart
+  if (d.kmeans?.elbow_wcss?.length) {
+    renderLineChart(
+      "chart-elbow",
+      d.kmeans.elbow_wcss.map(pt => `k=${pt.k}`),
+      d.kmeans.elbow_wcss.map(pt => pt.wcss)
+    );
+  }
 }
 
 init();

@@ -1,17 +1,20 @@
-# Startup Ecosystem Growth Analysis
-### A real, working ML-powered web app for policy zone classification
+# Startup Ecosystem Growth Analysis for Policy & Institutional Decision-Making
+### Supervised & Unsupervised ML Web App (SDG 17 — Partnerships for the Goals)
 
-**Author:** Sahil Kumar (PES1PG25CA423)
+**Author:** Sahil Kumar (`PES1PG25CA423`) · **Domain:** Governance, Public & Policy and Institutional Systems
 
 ---
 
 ## ⚡ Quick Start (run this before your demo)
 
-```bash
+```powershell
 # 1. Install dependencies
 pip install -r requirements.txt
 
-# 2. Start the web app
+# 2. (Optional) Train/refresh K-Means clustering (or --retrain-all for full pipeline)
+python train_model.py
+
+# 3. Start the web app
 cd backend
 python app.py
 ```
@@ -24,20 +27,22 @@ Then open **http://localhost:5000** in your browser. That's it — one server se
 
 This is a 3-page web application:
 
-1. **Home** — Enter a startup's State, Sector, Investment Type, and Funding Amount.
-2. **Prediction** — See the model's live classification: which Policy Zone (High / Medium / Low Growth) the startup falls into, with class probabilities, a growth-rate estimate, and a recommended government action.
-3. **Dashboard** — Real aggregated charts (state funding, sector mix, year-wise trend, outcome distribution) computed directly from the uploaded CSV, plus a full table of all 28 states and their classified policy zone.
+1. **Home** — Enter a startup's State, Sector, Investment Type, and Funding Amount; view the Supervised + Unsupervised ML pipeline summary.
+2. **Prediction** — Live classification of Policy Zone (`High` / `Medium` / `Low`), class probabilities, K-Means ecosystem cluster assignment (`k=3`), growth-rate baseline estimate, SDG 17 priority, and recommended government action.
+3. **Dashboard** — Real aggregated charts computed directly from `data/startups.csv`: state funding, sector mix, year-wise trend, outcome distribution, **underfunded sectors analysis**, **Policy Support / Startup India effectiveness**, **K-Means Elbow Curve & cluster profiles**, **full ML model comparison table**, and a 28-state SDG 17 priority table.
 
-The backend is a Flask REST API (`backend/app.py`) serving predictions from a **real, trained Gradient Boosting model** — not a hardcoded or fabricated result.
+The backend is a Flask REST API (`backend/app.py`) serving live predictions from trained **Gradient Boosting**, **K-Means (k=3)**, and **Random Forest Regressor** models — not hardcoded or fabricated results.
 
 ---
 
 ## The model: what it predicts, and how to answer your teacher's questions
 
-**Final model:** Gradient Boosting Classifier (n_estimators=60, max_depth=2, learning_rate=0.1)
-**Test accuracy:** 97.29%
+**Unsupervised Clustering:** K-Means (`k=3`, `init='k-means++'`) — **Silhouette Score: 0.12** (`0.1189`)
+**Final Classifier:** Gradient Boosting Classifier (`n_estimators=60`, `max_depth=2`, `learning_rate=0.1`)
+**Test accuracy:** 97.29% · **F1-Score:** 97.28%
 **5-fold cross-validation accuracy:** 97.32% (±0.65%)
 **Stability check:** 96.48%–99.46% across 15 different random train/test splits, mean 97.46%
+**Growth Regressor Baseline:** Random Forest Regressor (`R²: -0.008`, `MAE: 14.06`) · *Linear Regression discarded due to non-linear feature space*
 
 ### Be ready to explain this to your teacher — read this before your demo
 
@@ -66,15 +71,16 @@ project/
 ├── .gitignore
 ├── README.md
 ├── requirements.txt
+├── train_model.py           # K-Means (k=3) + Supervised Classifiers & Regressor pipeline
 ├── data/
 │   └── startups.csv         # Startup dataset (3,690 rows, 21 columns)
-├── model/                   # Pre-trained serialized model artifacts
-│   ├── policy_zone_model.pkl
-│   ├── growth_rate_model.pkl
+├── model/                   # Serialized model artifacts + metadata.json
+│   ├── kmeans_model.pkl, kmeans_scaler.pkl, kmeans_features.pkl
+│   ├── policy_zone_model.pkl, growth_rate_model.pkl
 │   ├── scaler.pkl, reg_scaler.pkl
 │   ├── label_encoders.pkl, target_encoder.pkl
 │   ├── feature_cols.pkl, reg_feature_cols.pkl
-│   └── metadata.json        # Model comparison stats, dropdown options, state zones
+│   └── metadata.json        # Model comparison stats, K-Means Elbow/Silhouette, state zones
 ├── backend/
 │   └── app.py               # Flask API + serves the frontend
 └── frontend/
@@ -104,7 +110,7 @@ curl -X POST http://localhost:5000/api/predict \
 
 ## Tech stack
 
-- **ML:** scikit-learn (GradientBoostingClassifier, RandomForestRegressor), pandas, numpy
+- **ML:** scikit-learn (`KMeans`, `GradientBoostingClassifier`, `RandomForestClassifier`, `DecisionTreeClassifier`, `LogisticRegression`, `RandomForestRegressor`), pandas, numpy
 - **Backend:** Flask (pure Python, no external JS framework needed server-side)
 - **Frontend:** Vanilla HTML/CSS/JS — charts are hand-built SVG (no CDN dependency, so it works completely offline)
 - **No internet required to run** once dependencies are installed
